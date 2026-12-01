@@ -1,0 +1,5 @@
+# Optional: only needed to load the real pretrained checkpoints via
+# stablevc/pretrained.py (see README "Pretrained setup"). Not required to
+# run the architecture smoke test, which uses frozen random-init fallbacks.
+transformers>=4.40
+huggingface_hub>=0.23

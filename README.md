@@ -38,23 +38,70 @@ pip install -r requirements.txt
 
 ## Frozen sub-models
 
-`ContentExtractor` (WavLM), `FrozenFACodecStyleExtractor`, and
-`FrozenSpeakerVerificationModel`/`Vocoder` each ship with a small frozen
+`ContentExtractor` (WavLM), `FrozenFACodecStyleExtractor`,
+`FrozenSpeakerVerificationModel` and `Vocoder` each ship with a small frozen
 random-init fallback network of the right shape/frame-rate, so the full
-model is runnable without the external checkpoints. To use the real
-pretrained models, inject them before training/inference, e.g.:
+model (and `tests/test_shapes.py` / `tests/test_gpu.py`) is runnable
+without any external checkpoints. **This is the state of the repo right
+now** -- the 4 real pretrained models below are not wired in yet.
+
+### Pretrained setup (read this before training / real inference)
+
+There are 4 frozen pretrained models, from 2 different sources -- **this is
+not uniform**, so follow the table exactly:
+
+| # | Model | Used for | Where it comes from | How to get it |
+|---|---|---|---|---|
+| 1 | WavLM-large | content extractor backbone | `microsoft/wavlm-large` | **Hugging Face Hub**, automatic |
+| 2 | FACodec | style code extractor | Amphion [NaturalSpeech3 FACodec](https://github.com/open-mmlab/Amphion/tree/main/models/codec/ns3_codec) | **Hugging Face Hub**, best-effort automatic (verify the repo id against Amphion's own docs) -- also needs a local clone of the Amphion repo for its model code |
+| 3 | WavLM-TDCNN | speaker-verification prior `v_p` | [microsoft/UniSpeech](https://github.com/microsoft/UniSpeech/tree/main/downstreams/speaker_verification) | **Manual download** (no HF mirror) -- also needs a local clone of that repo's `downstreams/speaker_verification` code |
+| 4 | HiFi-GAN | vocoder (mel → waveform) | [jik876/hifi-gan](https://github.com/jik876/hifi-gan) | **Manual download** (no HF mirror) -- also needs a local clone of that repo's model code |
+
+Steps:
+
+```bash
+pip install -r requirements-pretrained.txt   # transformers + huggingface_hub
+
+# 1-2: auto-downloads into ./pretrained/{wavlm-large,facodec}/
+# 3-4: prints the exact manual-download links/paths for the rest
+bash scripts/download_pretrained.sh
+
+# Clone the 3 upstream repos whose *model code* (not just weights) is needed,
+# and point these at them:
+export AMPHION_REPO_DIR=/path/to/Amphion
+export UNISPEECH_REPO_DIR=/path/to/UniSpeech/downstreams/speaker_verification
+export HIFIGAN_REPO_DIR=/path/to/hifi-gan
+
+# download the WavLM-TDCNN checkpoint from the UniSpeech link above into
+#   pretrained/wavlm_tdcnn_sv/*.pt
+# and a HiFi-GAN generator checkpoint + config.json from the jik876 link into
+#   pretrained/hifigan/{g_*, config.json}
+```
+
+Then, in code:
 
 ```python
+from stablevc import StableVC, StableVCConfig
+from stablevc.pretrained import load_all
+
+model = StableVC(StableVCConfig())
+load_all(model)  # wires in all 4; raises a clear error naming whichever is missing
+```
+
+Or wire them in individually (same functions `load_all` calls):
+
+```python
+from stablevc.pretrained import load_wavlm_large, load_facodec_style, load_wavlm_tdcnn_sv, load_hifigan
+
 model.content_extractor.backbone.set_external_encoder(load_wavlm_large())
 model.facodec_style.set_external_encoder(load_facodec_style())
 model.timbre_extractor.speaker_verification.set_external_encoder(load_wavlm_tdcnn_sv())
 model.vocoder.set_external_generator(load_hifigan())
 ```
 
-Candidate sources (as cited in the paper): WavLM-large, Amphion's
-[NaturalSpeech3 FACodec](https://github.com/open-mmlab/Amphion/tree/main/models/codec/ns3_codec),
-the WavLM-TDCNN speaker-verification model used for the SECS metric, HiFi-GAN
-(Kong et al. 2020).
+All local paths default to `./pretrained/` (override with the
+`STABLEVC_PRETRAINED_DIR` env var or the `pretrained_dir=` kwarg), so every
+teammate can use the same commands/paths regardless of machine.
 
 ## Known, documented deviation from the paper's literal notation
 
