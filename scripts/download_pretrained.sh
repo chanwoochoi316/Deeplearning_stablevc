@@ -20,7 +20,7 @@ python - "$PRETRAINED_DIR/wavlm-large" <<'PY'
 import sys
 from huggingface_hub import snapshot_download
 dest = sys.argv[1]
-path = snapshot_download(repo_id="microsoft/wavlm-large", local_dir=dest)
+path = snapshot_download(repo_id="microsoft/wavlm-large", local_dir=dest, token=False)
 print("  saved to", path)
 PY
 
@@ -32,7 +32,7 @@ python - "$PRETRAINED_DIR/facodec" <<'PY'
 import sys
 from huggingface_hub import snapshot_download
 dest = sys.argv[1]
-path = snapshot_download(repo_id="amphion/naturalspeech3_facodec", local_dir=dest)
+path = snapshot_download(repo_id="amphion/naturalspeech3_facodec", local_dir=dest, token=False)
 print("  saved to", path)
 PY
 facodec_status=$?

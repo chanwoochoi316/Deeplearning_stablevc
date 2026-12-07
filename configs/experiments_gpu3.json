@@ -1,0 +1,32 @@
+{
+  "base_config": "configs/train_gpu3.json",
+  "checkpoint_root": "checkpoints/experiments_gpu3",
+  "output_root": "results/stablevc_gpu3",
+  "device": "cuda",
+  "seed": 42,
+  "warmup": 1,
+  "evaluation": {
+    "main_vc": "data/eval/main_vc.jsonl",
+    "main_style": "data/eval/main_style.jsonl"
+  },
+  "euler_steps": [
+    1,
+    2,
+    5,
+    10,
+    20
+  ],
+  "metrics": [
+    "wer",
+    "secs",
+    "utmos",
+    "pitch",
+    "rtf"
+  ],
+  "metric_settings": {
+    "asr_model": "facebook/hubert-large-ls960-ft",
+    "pretrained_directory": "/data1/shared/cache/huggingface/hub",
+    "f0_min": 50,
+    "f0_max": 600
+  }
+}

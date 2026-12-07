@@ -1,0 +1,6 @@
+{
+  "asr_model": "facebook/hubert-large-ls960-ft",
+  "pretrained_directory": "/data1/shared/cache/huggingface/hub",
+  "f0_min": 50,
+  "f0_max": 600
+}

@@ -36,11 +36,41 @@ from __future__ import annotations
 
 import os
 import sys
+import importlib
+import importlib.util
+import types
+import json
+import math
 from pathlib import Path
 
 import torch
 
 DEFAULT_PRETRAINED_DIR = Path(os.environ.get("STABLEVC_PRETRAINED_DIR", "pretrained"))
+
+
+def _repo_package(alias, directory):
+    """Namespace upstream repos to avoid their common 'models' name colliding."""
+    package = types.ModuleType(alias)
+    package.__path__ = [str(Path(directory).resolve())]
+    sys.modules[alias] = package
+    return alias
+
+
+def validate_hifigan_config(config, settings):
+    path = Path(settings.get("directory", "pretrained")) / "hifigan/config.json"
+    if not path.is_file():
+        raise FileNotFoundError(f"Provide the vocoder config before training: {path}")
+    h = json.loads(path.read_text())
+    expected = {"sampling_rate": config.mel_sample_rate, "hop_size": config.mel_hop_length,
+                "num_mels": config.n_mels, "n_fft": config.mel_n_fft,
+                "win_size": config.mel_win_length, "fmin": config.mel_fmin,
+                "fmax": config.mel_fmax}
+    for name, value in expected.items():
+        if h.get(name) != value:
+            raise ValueError(f"HiFi-GAN {name}={h.get(name)} differs from training mel setting {value}")
+    if config.mel_convention != "hifigan" or math.prod(h["upsample_rates"]) != config.mel_hop_length:
+        raise ValueError("HiFi-GAN requires matching upsample factor and hifigan mel convention")
+    return h
 
 
 def _require_dir(path: Path, what: str, how_to_get_it: str):
@@ -56,7 +86,7 @@ def _require_dir(path: Path, what: str, how_to_get_it: str):
 # ---------------------------------------------------------------------
 def load_wavlm_large(pretrained_dir: Path | str = DEFAULT_PRETRAINED_DIR, device: str = "cpu"):
     try:
-        from transformers import WavLMModel
+        from transformers import WavLMConfig, WavLMModel
     except ImportError as e:
         raise ImportError(
             "pip install transformers  # needed to load microsoft/wavlm-large"
@@ -64,7 +94,23 @@ def load_wavlm_large(pretrained_dir: Path | str = DEFAULT_PRETRAINED_DIR, device
 
     local_dir = Path(pretrained_dir) / "wavlm-large"
     source = str(local_dir) if local_dir.exists() else "microsoft/wavlm-large"
-    model = WavLMModel.from_pretrained(source).to(device).eval()
+    # Transformers 4.44's from_pretrained path filters legacy weight_g/weight_v
+    # before PyTorch's weight-norm migration hook can see them. Native strict
+    # loading runs that hook and prevents frozen randomly initialized layers.
+    model = WavLMModel(WavLMConfig.from_pretrained(source, token=False))
+    binary = local_dir / "pytorch_model.bin"
+    safe = local_dir / "model.safetensors"
+    if binary.is_file():
+        state = torch.load(binary, map_location="cpu", weights_only=True)
+    elif safe.is_file():
+        from safetensors.torch import load_file
+        state = load_file(str(safe), device="cpu")
+    else:
+        from huggingface_hub import hf_hub_download
+        binary = hf_hub_download("microsoft/wavlm-large", "pytorch_model.bin", token=False)
+        state = torch.load(binary, map_location="cpu", weights_only=True)
+    model.load_state_dict(state, strict=True)
+    model = model.to(device).eval()
     for p in model.parameters():
         p.requires_grad_(False)
 
@@ -95,16 +141,24 @@ def load_facodec_style(pretrained_dir: Path | str = DEFAULT_PRETRAINED_DIR,
             "`amphion_repo_dir=` (or set $AMPHION_REPO_DIR) so its ns3_codec "
             "model class can be imported."
         )
-    sys.path.insert(0, amphion_repo_dir)
-    from models.codec.ns3_codec import FACodecEncoder  # type: ignore
-
-    model = FACodecEncoder.from_pretrained(str(local_dir)).to(device).eval()
-    for p in model.parameters():
-        p.requires_grad_(False)
+    alias = _repo_package("_stablevc_amphion", amphion_repo_dir)
+    codec = importlib.import_module(alias + ".models.codec.ns3_codec")
+    encoder = codec.FACodecEncoder(ngf=32, up_ratios=[2, 4, 5, 5], out_channels=256)
+    decoder = codec.FACodecDecoder(in_channels=256, upsample_initial_channel=1024,
+        ngf=32, up_ratios=[5, 5, 4, 2], vq_num_q_c=2, vq_num_q_p=1, vq_num_q_r=3,
+        vq_dim=256, codebook_dim=8, codebook_size_prosody=10, codebook_size_content=10,
+        codebook_size_residual=10, use_gr_x_timbre=True, use_gr_residual_f0=True,
+        use_gr_residual_phone=True)
+    for model, filename in [(encoder, "ns3_facodec_encoder.bin"), (decoder, "ns3_facodec_decoder.bin")]:
+        model.load_state_dict(torch.load(local_dir / filename, map_location="cpu", weights_only=True))
+        model.to(device).eval().requires_grad_(False)
 
     @torch.no_grad()
     def encoder_fn(waveform: torch.Tensor) -> torch.Tensor:
-        return model.extract_style_code(waveform.to(device))  # (B, T, style_code_dim)
+        latent = encoder(waveform.to(device).unsqueeze(1))
+        # Quantizer 0 is the prosody subspace; no need to run the waveform decoder.
+        quantized, _, _, _ = decoder.quantizer[0](latent)
+        return quantized.transpose(1, 2)  # (B, T, 256)
 
     return encoder_fn
 
@@ -128,16 +182,22 @@ def load_wavlm_tdcnn_sv(pretrained_dir: Path | str = DEFAULT_PRETRAINED_DIR,
             "`downstreams/speaker_verification` path as `unispeech_repo_dir=` "
             "(or set $UNISPEECH_REPO_DIR) so its model class can be imported."
         )
-    sys.path.insert(0, unispeech_repo_dir)
-    from models.ecapa_tdnn import ECAPA_TDNN_SMALL  # type: ignore
+    alias = _repo_package("_stablevc_unispeech", unispeech_repo_dir)
+    ECAPA_TDNN_SMALL = importlib.import_module(alias + ".models.ecapa_tdnn").ECAPA_TDNN_SMALL
 
     ckpt_path = next(local_dir.glob("*.pt"), None) or next(local_dir.glob("*.pth"), None)
     if ckpt_path is None:
         raise FileNotFoundError(f"No .pt/.pth checkpoint found under {local_dir}")
 
     model = ECAPA_TDNN_SMALL(feat_dim=1024, feat_type="wavlm_large", config_path=None)
-    state_dict = torch.load(ckpt_path, map_location=device)
-    model.load_state_dict(state_dict["model"] if "model" in state_dict else state_dict, strict=False)
+    state_dict = torch.load(ckpt_path, map_location="cpu", weights_only=True)
+    state_dict = state_dict["model"] if "model" in state_dict else state_dict
+    result = model.load_state_dict(state_dict, strict=False)
+    # Upstream can omit the SSL backbone supplied separately, but the trained
+    # speaker head must be present. Do not silently evaluate a random head.
+    missing_head = [key for key in result.missing_keys if not key.startswith("feature_extract.")]
+    if missing_head:
+        raise ValueError(f"Speaker checkpoint missing head weights: {missing_head[:5]}")
     model = model.to(device).eval()
     for p in model.parameters():
         p.requires_grad_(False)
@@ -169,18 +229,32 @@ def load_hifigan(pretrained_dir: Path | str = DEFAULT_PRETRAINED_DIR,
             "`hifigan_repo_dir=` (or set $HIFIGAN_REPO_DIR) so its Generator "
             "class + config can be imported."
         )
-    sys.path.insert(0, hifigan_repo_dir)
-    import json
-    from env import AttrDict  # type: ignore
-    from models import Generator  # type: ignore
+    # Original HiFi-GAN imports 'utils' absolutely. Bind just that module while
+    # loading its Generator, then restore the caller's import namespace.
+    root = Path(hifigan_repo_dir)
+    previous_utils = sys.modules.get("utils")
+    try:
+        spec = importlib.util.spec_from_file_location("utils", root / "utils.py")
+        utils = importlib.util.module_from_spec(spec)
+        sys.modules["utils"] = utils
+        spec.loader.exec_module(utils)
+        spec = importlib.util.spec_from_file_location("_stablevc_hifigan_models", root / "models.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        Generator = module.Generator
+    finally:
+        if previous_utils is None:
+            sys.modules.pop("utils", None)
+        else:
+            sys.modules["utils"] = previous_utils
 
     with open(local_dir / "config.json") as f:
-        h = AttrDict(json.load(f))
+        h = types.SimpleNamespace(**json.load(f))
     model = Generator(h).to(device).eval()
     ckpt_path = next(local_dir.glob("g_*"), None) or next(local_dir.glob("*.pt"), None)
     if ckpt_path is None:
         raise FileNotFoundError(f"No generator checkpoint (g_*) found under {local_dir}")
-    state_dict = torch.load(ckpt_path, map_location=device)
+    state_dict = torch.load(ckpt_path, map_location="cpu", weights_only=True)
     model.load_state_dict(state_dict["generator"])
     model.remove_weight_norm()
     for p in model.parameters():
@@ -190,6 +264,9 @@ def load_hifigan(pretrained_dir: Path | str = DEFAULT_PRETRAINED_DIR,
     def generator_fn(mel: torch.Tensor) -> torch.Tensor:
         wav = model(mel.to(device).transpose(1, 2))
         return wav.squeeze(1)  # (B, T_wav)
+
+    generator_fn.sample_rate = h.sampling_rate
+    generator_fn.hop_length = h.hop_size
 
     return generator_fn
 

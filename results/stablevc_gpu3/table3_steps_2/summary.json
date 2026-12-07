@@ -1,0 +1,37 @@
+{
+  "utterances": 200,
+  "metrics": [
+    "wer",
+    "secs",
+    "utmos",
+    "pitch",
+    "rtf"
+  ],
+  "coverage": {
+    "secs": 200,
+    "utmos": 200,
+    "corr": 186,
+    "rmse_hz": 187,
+    "rtf": 200
+  },
+  "secs": 0.1014114995021373,
+  "utmos": 1.261357365846634,
+  "corr": 0.7725345649524801,
+  "rmse_hz": 52.591191305410845,
+  "wer_percent": 49.45130315500686,
+  "reference_words": 1458,
+  "rtf": 0.0290940244739034,
+  "smoke_test": false,
+  "settings": {
+    "asr_model": "facebook/hubert-large-ls960-ft",
+    "pretrained_directory": "/data1/shared/cache/huggingface/hub",
+    "f0_min": 50,
+    "f0_max": 600
+  },
+  "protocol": {
+    "wer": "corpus edit distance; lowercase/punctuation removal, apostrophes retained",
+    "secs": "cosine against mean reference embedding",
+    "pitch": "pYIN 50-600 Hz, 20ms hop; voiced-only Hz DTW; utterance mean",
+    "utmos": "SpeechMOS utmos22_strong v1.2.0; mean over utterances"
+  }
+}

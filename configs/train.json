@@ -1,0 +1,47 @@
+{
+  "seed": 42,
+  "smoke_test": false,
+  "model": {
+    "content_dim": 1024,
+    "content_ssl_dim": 1024,
+    "n_kmeans_clusters": 1024,
+    "n_speakers_for_grl": 2500,
+    "mel_sample_rate": 22050,
+    "mel_hop_length": 256,
+    "mel_n_fft": 1024,
+    "mel_win_length": 1024,
+    "mel_fmin": 0.0,
+    "mel_fmax": 8000.0,
+    "mel_convention": "hifigan",
+    "spk_embed_dim": 256
+  },
+  "data": {
+    "train_manifest": "data/manifests/train.jsonl",
+    "val_manifest": "data/manifests/val.jsonl",
+    "crop_seconds": 6.0,
+    "reference_seconds": 3.0,
+    "n_references": 2
+  },
+  "pretrained": {
+    "directory": "/data1/shared/cache/huggingface/hub",
+    "centroids": "/data1/shared/cache/huggingface/hub/kmeans/centroids.pt"
+  },
+  "training": {
+    "device": "auto",
+    "precision": "fp32",
+    "batch_size": 4,
+    "gradient_accumulation_steps": 32,
+    "learning_rate": 0.0001,
+    "weight_decay": 0.01,
+    "warmup_steps": 0,
+    "grad_clip_norm": 1.0,
+    "max_steps": 800000,
+    "num_workers": 4,
+    "log_every": 10,
+    "validate_every": 1000,
+    "save_every": 1000,
+    "max_val_batches": 100,
+    "keep_step_checkpoints": false,
+    "output_dir": "checkpoints/stablevc"
+  }
+}

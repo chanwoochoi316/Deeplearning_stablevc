@@ -1,7 +1,12 @@
 __pycache__/
 *.pyc
-.DS_Store
 *.pt
+*.pth
 *.ckpt
-data/
+*.safetensors
+*.log
+.env
+venv/
 checkpoints/
+datasets/
+wandb/

@@ -1,0 +1,3 @@
+-r requirements-pretrained.txt
+# SpeechMOS and UniSpeech upstream runtime dependencies must also be installed
+# following their own setup instructions; their model code is loaded at runtime.

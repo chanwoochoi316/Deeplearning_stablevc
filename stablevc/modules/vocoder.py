@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 
 class Vocoder(nn.Module):
@@ -42,4 +43,7 @@ class Vocoder(nn.Module):
         if self._external_generator is not None:
             return self._external_generator(mel)
         wav = self._fallback(mel.transpose(1, 2))
+        # The fallback is only a shape test stand-in. Support either acoustic
+        # hop and remove transposed-convolution edge length discrepancies.
+        wav = F.interpolate(wav, size=mel.size(1) * self.hop_length, mode="linear", align_corners=False)
         return wav.squeeze(1)

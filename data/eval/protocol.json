@@ -1,0 +1,30 @@
+{
+  "seed": 42,
+  "samples_per_task": 200,
+  "timbre_speakers": [
+    "vctk:p225",
+    "vctk:p226",
+    "vctk:p227",
+    "vctk:p228",
+    "vctk:p229",
+    "vctk:p230",
+    "vctk:p231",
+    "vctk:p232",
+    "vctk:p233",
+    "vctk:p234",
+    "vctk:p236",
+    "vctk:p237",
+    "vctk:p238",
+    "vctk:p239",
+    "vctk:p241",
+    "vctk:p243",
+    "vctk:p245",
+    "vctk:p246",
+    "vctk:p247",
+    "vctk:p251"
+  ],
+  "style_prompts": 10,
+  "reference_count": 2,
+  "training_speaker_overlap": false,
+  "source_style_timbre_distinct_in_transfer": true
+}

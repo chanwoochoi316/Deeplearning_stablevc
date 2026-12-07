@@ -1,0 +1,15 @@
+{
+  "base_config": "/Users/chanwoo/Documents/StableVC/results/smoke-experiments/base.json",
+  "checkpoint_root": "/Users/chanwoo/Documents/StableVC/results/smoke-experiments/checkpoints",
+  "output_root": "/Users/chanwoo/Documents/StableVC/results/smoke-experiments/evaluation",
+  "device": "cpu",
+  "warmup": 0,
+  "evaluation": {
+    "main_vc": "/Users/chanwoo/Documents/StableVC/results/smoke-experiments/cases.jsonl",
+    "main_style": "/Users/chanwoo/Documents/StableVC/results/smoke-experiments/cases.jsonl"
+  },
+  "metrics": [
+    "pitch",
+    "rtf"
+  ]
+}

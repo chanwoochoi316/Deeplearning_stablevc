@@ -1,4 +1,6 @@
-torch>=2.1
+torch>=2.3
 torchaudio>=2.1
 numpy
 einops
+soundfile>=0.12
+scikit-learn>=1.3

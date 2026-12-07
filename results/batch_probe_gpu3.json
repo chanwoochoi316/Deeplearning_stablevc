@@ -1,0 +1,43 @@
+{
+  "precision": "fp32",
+  "memory_fraction": 0.55,
+  "note": "Timing includes other GPU workloads if present; not an isolated throughput benchmark",
+  "results": [
+    {
+      "batch_size": 8,
+      "status": "ok",
+      "seconds_per_microbatch": 1.3880203161388636,
+      "samples_per_second": 5.763604399000487,
+      "peak_allocated_mib": 5006.70556640625,
+      "peak_reserved_mib": 5398.0
+    },
+    {
+      "batch_size": 16,
+      "status": "ok",
+      "seconds_per_microbatch": 2.559480451978743,
+      "samples_per_second": 6.251268685263974,
+      "peak_allocated_mib": 6841.50439453125,
+      "peak_reserved_mib": 7160.0
+    },
+    {
+      "batch_size": 32,
+      "status": "ok",
+      "seconds_per_microbatch": 4.484536109492183,
+      "samples_per_second": 7.135632140918049,
+      "peak_allocated_mib": 10501.7080078125,
+      "peak_reserved_mib": 11750.0
+    },
+    {
+      "batch_size": 64,
+      "status": "ok",
+      "seconds_per_microbatch": 9.350165016949177,
+      "samples_per_second": 6.844798983118083,
+      "peak_allocated_mib": 17809.541015625,
+      "peak_reserved_mib": 18636.0
+    },
+    {
+      "batch_size": 128,
+      "status": "oom_within_probe_memory_cap"
+    }
+  ]
+}

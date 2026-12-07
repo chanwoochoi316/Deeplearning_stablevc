@@ -12,17 +12,11 @@ Eq. (1):
     O = softmax(c_q (v_p (+) p_k)^T / sqrt(d)) p_v
         + tanh(alpha) * softmax(c_q s_k^T / sqrt(d)) s_v
 
-Note on `(+)`: the paper states this is a concatenation of the global
-speaker-verification embedding `v_p` with the per-frame mel keys `p_k`.
-Taken literally as a feature-dim concatenation this breaks the Q/K dot
-product's shape; taken as a concatenation along time it leaves the K/V
-length mismatched for a single `p_v` (no matching extra value row). We
-therefore implement the shape-consistent reading that preserves the stated
-intent ("vp ... guiding the timbre attention to capture timbre-related
-information" as a stability prior): `v_p` is projected to the key dimension
-and *added* as a bias to every per-frame key before the dot product. This
-is called out explicitly here and in the project README as a deliberate,
-documented deviation from the literal paper notation.
+The paper's concatenation notation does not specify a dimension-restoring
+projection. This implementation uses a projected additive prior followed
+by query-key normalization: norm(W_k p + W_v vp). The nonlinear normalization
+is essential: adding vp AFTER normalization would cancel under softmax.
+This is an explicit implementation choice, not the literal concatenation.
 """
 from __future__ import annotations
 
@@ -38,6 +32,8 @@ class DualAGCAttention(nn.Module):
         assert dim % n_heads == 0
         self.n_heads = n_heads
         self.head_dim = dim // n_heads
+        self.use_timbre_prior = True
+        self.use_style_gate = True
 
         self.q_proj = nn.Linear(dim, dim)
 
@@ -72,10 +68,11 @@ class DualAGCAttention(nn.Module):
         # --- Timbre attention ---
         p_k, p_v = self.timbre_kv_proj(mel_ref).chunk(2, dim=-1)
         p_k, p_v = self._split_heads(p_k), self._split_heads(p_v)
-        p_k = qk_norm(p_k)  # p_bar_k
         vp = self.vp_proj(v_p)  # (B, dim)
         vp = vp.view(vp.size(0), self.n_heads, 1, self.head_dim)
-        timbre_key = p_k + vp  # shape-consistent stand-in for "vp (+) p_bar_k"
+        # Normalize AFTER conditioning: adding the same vector to normalized
+        # keys cancels under softmax. This nonlinear fusion makes vp effective.
+        timbre_key = qk_norm(p_k + vp) if self.use_timbre_prior else qk_norm(p_k)
 
         scale = self.head_dim ** -0.5
         timbre_logits = torch.matmul(q, timbre_key.transpose(-1, -2)) * scale
@@ -94,7 +91,8 @@ class DualAGCAttention(nn.Module):
         style_attn = torch.softmax(style_logits, dim=-1)
         style_out = torch.matmul(style_attn, s_v)
 
-        out = timbre_out + torch.tanh(self.alpha) * style_out
+        gate = torch.tanh(self.alpha) if self.use_style_gate else 1.0
+        out = timbre_out + gate * style_out
         out = self._merge_heads(out)
         return self.out_proj(out)
 

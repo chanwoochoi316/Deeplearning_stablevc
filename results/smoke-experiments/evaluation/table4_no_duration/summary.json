@@ -1,0 +1,23 @@
+{
+  "utterances": 1,
+  "metrics": [
+    "pitch",
+    "rtf"
+  ],
+  "coverage": {
+    "corr": 1,
+    "rmse_hz": 1,
+    "rtf": 1
+  },
+  "corr": -0.3514797457833188,
+  "rmse_hz": 387.67959120831597,
+  "rtf": 0.01303154761904679,
+  "smoke_test": true,
+  "settings": {},
+  "protocol": {
+    "wer": "corpus edit distance; lowercase/punctuation removal, apostrophes retained",
+    "secs": "cosine against mean reference embedding",
+    "pitch": "pYIN 50-600 Hz, 20ms hop; voiced-only Hz DTW; utterance mean",
+    "utmos": "SpeechMOS utmos22_strong v1.2.0; mean over utterances"
+  }
+}

@@ -124,10 +124,12 @@ class ContentExtractor(nn.Module):
     duration module is trained to re-predict.
     """
 
-    def __init__(self, hidden_dim: int, n_clusters: int, content_dim: int, hop_length: int = 320):
+    def __init__(self, hidden_dim: int, n_clusters: int, content_dim: int, hop_length: int = 320,
+                 deduplicate: bool = True):
         super().__init__()
         self.backbone = FrozenWavLMBackbone(hidden_dim, hop_length)
         self.quantizer = KMeansQuantizer(n_clusters, hidden_dim)
+        self.deduplicate = deduplicate
         # Embedding initialized from (and tied to, via `sync_embedding_to_centroids`)
         # the K-means centroids -- "replace them with the corresponding
         # K-means embeddings".
@@ -145,7 +147,12 @@ class ContentExtractor(nn.Module):
         feats = self.backbone(waveform)  # (B, T, C)
         frame_lengths = (wav_lengths.float() / self.backbone.hop_length).long().clamp(max=feats.size(1))
         token_ids = self.quantizer(feats)  # (B, T)
-        dedup_ids, dedup_lengths, gt_durations = deduplicate_tokens(token_ids, frame_lengths)
+        if self.deduplicate:
+            dedup_ids, dedup_lengths, gt_durations = deduplicate_tokens(token_ids, frame_lengths)
+        else:
+            dedup_ids, dedup_lengths = token_ids, frame_lengths
+            gt_durations = (torch.arange(token_ids.size(1), device=token_ids.device)[None]
+                            < frame_lengths[:, None]).long()
         content_emb = self.embedding(dedup_ids)  # (B, T', content_dim)
         return {
             "content_emb": content_emb,

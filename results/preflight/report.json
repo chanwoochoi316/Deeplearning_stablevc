@@ -1,0 +1,18 @@
+{
+  "losses": {
+    "loss": 59.19253158569336,
+    "l_cfm": 56.80006790161133,
+    "l_dur": 1.605526328086853,
+    "l_grl": 7.869382858276367
+  },
+  "backward": "passed",
+  "vocoder_length": "passed",
+  "mel_sample_rate": 22050,
+  "note": "Listen to source.wav and vocoder_reconstruction.wav before long training",
+  "metric_probe": {
+    "asr_text": "BY FANNY GREVELL READ FOR LIBREVOX DOT ORG BY CAREN SAVAGE",
+    "speaker_embedding_dimension": 256,
+    "utmos": 4.185484886169434,
+    "f0_frames": 301
+  }
+}

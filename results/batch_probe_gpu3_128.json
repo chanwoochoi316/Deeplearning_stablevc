@@ -1,0 +1,15 @@
+{
+  "precision": "fp32",
+  "memory_fraction": 0.75,
+  "note": "Timing includes other GPU workloads if present; not an isolated throughput benchmark",
+  "results": [
+    {
+      "batch_size": 128,
+      "status": "ok",
+      "seconds_per_microbatch": 22.348071923479438,
+      "samples_per_second": 5.727563453271332,
+      "peak_allocated_mib": 32413.7314453125,
+      "peak_reserved_mib": 33842.0
+    }
+  ]
+}

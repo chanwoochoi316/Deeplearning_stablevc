@@ -1,0 +1,13 @@
+experiment,variant,steps,utterances,smoke_test,wer_percent,secs,utmos,corr,rmse_hz,rtf,pitch_corr_count,pitch_rmse_count,acoustic_parameters
+table1_full,full,10,1,True,,,,,,0.28654585000000843,0,0,74546
+table2_full,full,10,1,True,,,,,,0.2128874999999919,0,0,74546
+table3_steps_1,full,1,1,True,,,,,,0.11784999999999712,0,0,74546
+table3_steps_2,full,2,1,True,,,,,,0.10574374999998692,0,0,74546
+table3_steps_5,full,5,1,True,,,,,,0.14426040000001805,0,0,74546
+table3_steps_10,full,10,1,True,,,,,,0.18472919999998894,0,0,74546
+table3_steps_20,full,20,1,True,,,,,,0.30229374999999337,0,0,74546
+table4_full,full,10,1,True,,,,,,0.21717084999999248,0,0,74546
+table4_no_prior_multi,no_prior_multi,10,1,True,,,,,,0.2628896000000047,0,0,73490
+table4_no_gate,no_gate,10,1,True,,,,,,0.2039770999999746,0,0,74545
+table4_no_grl,no_grl,10,1,True,,,,,,0.1809624999999926,0,0,74546
+table4_no_duration,no_duration,10,1,True,,,,-0.3514797457833188,387.67959120831597,0.01303154761904679,1,1,58737
